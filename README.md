@@ -1,46 +1,48 @@
-# NEXTERM Android Starter (v0.1.0)
+# NEXTERM Android — Starter v0.2.0
 
-Modern Android terminal UI starter built with Kotlin + Jetpack Compose.
+Modern Android terminal UI with a persistent, unprivileged Android shell and a PRoot launch adapter.
 
-## Important scope
-This starter currently executes commands in Android's app sandbox using `/system/bin/sh`. It is **not yet a Linux distribution** and does not include PRoot, Ubuntu/Debian rootfs, a PTY terminal renderer, or APT. The UI and app structure are a buildable foundation. Do not label this build as a full Termux replacement.
+## Current implementation
+- Kotlin + Jetpack Compose + Material 3.
+- Persistent `/system/bin/sh` session (commands share shell state such as `cd` and exported variables).
+- Android / Linux mode selector.
+- PRoot command construction and runtime validation.
+- Session output, command history in current screen, start/stop controls.
+
+## Important limitations
+This is a **starter**, not a complete Termux replacement yet.
+- The current shell is Android's app-sandbox shell, not a full Linux distribution.
+- The stream-based shell is not a PTY. Programs requiring a real TTY (for example `vim`, `top`, `nano`, interactive SSH password prompts, terminal resize and Ctrl-C signal forwarding) are not fully supported.
+- PRoot executable and a compatible Linux rootfs are intentionally not bundled. They must be supplied from trusted, license-compliant builds and verified before use.
+- The Linux launcher expects these private app paths:
+  - `filesDir/linux/bin/proot` (executable)
+  - `filesDir/linux/rootfs/bin/sh`
+  - `filesDir/linux/rootfs/usr/bin/env`
+- This app does not provide root access. PRoot's `-0` emulates root inside the distro only; Android permissions remain unchanged.
 
 ## Build
-- Android Studio Ladybug or newer
-- JDK 17
-- Android SDK Platform 35
-- Android Gradle Plugin 8.7.3 / Kotlin 2.0.21
+1. Install Android Studio and JDK 17.
+2. Install Android SDK Platform 35 and Android Gradle Plugin-compatible build tools.
+3. Open this folder in Android Studio and allow Gradle sync.
+4. Build > Build Bundle(s) / APK(s) > Build APK(s).
+5. APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Open this folder in Android Studio, allow Gradle sync, then choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
-
-Or from a machine with Gradle installed:
+CLI build (from this directory):
 
 ```bash
-gradle assembleDebug
+./gradlew assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+## PRoot runtime integration
+The PRoot adapter is in `app/src/main/java/com/nexterm/app/ProotManager.kt`.
+Before enabling Linux mode in a release build:
+1. Build or obtain PRoot for the Android ABI(s) you explicitly support.
+2. Review its upstream license and notices; preserve required notices.
+3. Verify the binary's SHA-256 and provenance.
+4. Install it into the private app files directory at `linux/bin/proot`, mark it executable, and install a matching rootfs at `linux/rootfs`.
+5. Validate the distro's dynamic linker, ELF architecture, symlinks, `/dev`, `/proc`, `/sys` bindings and Android kernel compatibility.
 
-## Roadmap to real PRoot Linux
-1. Add an Android-compatible PTY implementation and terminal emulator view (ANSI, cursor, resize, signals, UTF-8).
-2. Build or obtain audited Android PRoot binaries for each supported ABI (arm64-v8a first; optionally armeabi-v7a and x86_64).
-3. Package a signed bootstrap manifest and download rootfs archives from a trusted, versioned source over HTTPS.
-4. Verify SHA-256 signatures/hashes before extraction; extract only into app-private storage.
-5. Launch PRoot with an app-private rootfs, working directory, HOME and PATH. Never run downloaded scripts as root or request Android root.
-6. Implement session lifecycle, foreground service notification for long sessions, storage SAF integration, and resource cleanup.
-7. Add distro install/uninstall, backup, updates, and license notices for every bundled component.
+Do not download and execute an arbitrary binary or rootfs URL. A production installer should use pinned HTTPS sources, a hard-coded expected SHA-256, archive path-traversal protection, free-space checks, cancellation, and atomic installation.
 
-Example PRoot invocation once a compatible binary and rootfs are installed (illustrative; paths and options must match the selected PRoot build):
-
-```sh
-proot -0 -r "$ROOTFS" -w /root \
-  -b /dev -b /proc -b /sys \
-  /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-  TERM=xterm-256color /bin/bash --login
-```
-
-## Security notes
-- PRoot is user-space filesystem/process translation, not root access.
-- Keep the Linux rootfs inside `filesDir`; do not extract untrusted archives to shared storage.
-- Use HTTPS, checksum/signature verification, archive path traversal protection, and explicit user consent for downloads.
-- Android shell commands are sandboxed. This starter does not bypass Android permissions or security boundaries.
+## Next engineering milestone
+Implement a native PTY layer (JNI/NDK or a maintained terminal library), terminal escape-sequence rendering, resize and signal forwarding; then add a verified runtime installer and distro lifecycle manager. The current pipe-based shell is a development bridge only.
