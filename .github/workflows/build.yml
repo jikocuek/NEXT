@@ -1,8 +1,7 @@
-name: Android APK
+name: Build APK
 on:
-  workflow_dispatch:
   push:
-    branches: [ main, master ]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,20 +10,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      # The ubuntu-latest runner already ships the Android SDK (ANDROID_HOME),
-      # so android-actions/setup-android is not needed (it failed with
-      # "Failed to find package 'tools'").
-      - name: Install Android SDK packages
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+          gradle-version: 8.7
+      - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: nexterm-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: DevShell-APK
+          path: app/build/outputs/apk/debug/*.apk
